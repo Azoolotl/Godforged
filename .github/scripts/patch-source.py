@@ -35,8 +35,7 @@ for old, new in (("e.getPos()", "e.getEntityPos()"), ("p.getPos()", "p.getEntity
     if count:
         source = source.replace(old, new)
         changed += count
-# The hit result is not an Entity: keep its original HitResult#getPos() call.
-source = source.replace("return h.getEntityPos();", "return h.getPos();")
+# HitResult is not an Entity: retain its original getPos() call.
 targeting.write_text(source, encoding="utf-8")
 
 compat = java_root / "dev" / "azoolotl" / "godforged" / "util" / "Compat.java"
@@ -77,7 +76,7 @@ all_source = "\n".join(p.read_text(encoding="utf-8") for p in java_root.rglob("*
 for obsolete in ("hasPermissionLevel(2)", "velocityModified", "PositionedSoundInstance.master("):
     if obsolete in all_source:
         raise SystemExit(f"Compatibility patch incomplete; obsolete API remains: {obsolete}")
-if "return h.getPos();" not in targeting.read_text(encoding="utf-8"):
+if "? end : h.getPos();" not in targeting.read_text(encoding="utf-8"):
     raise SystemExit("HitResult#getPos() was unexpectedly altered.")
 
 print(f"Applied GODFORGED 1.21.11 compatibility patch ({changed} Entity position call(s) migrated).")
