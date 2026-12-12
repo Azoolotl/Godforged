@@ -38,6 +38,19 @@ for old, new in (("e.getPos()", "e.getEntityPos()"), ("p.getPos()", "p.getEntity
 # HitResult is not an Entity: retain its original getPos() call.
 targeting.write_text(source, encoding="utf-8")
 
+# These two variables are also raycast results, not entities. Restore their
+# HitResult/BlockHitResult position accessor after the broad Entity migration.
+for relative in (
+    "ability/AzureVoidAbilities.java",
+    "ability/CataclysmAbilities.java",
+):
+    path = java_root / "dev" / "azoolotl" / "godforged" / relative
+    source = path.read_text(encoding="utf-8")
+    if source.count("hit.getEntityPos()") != 1:
+        raise SystemExit(f"Expected exactly one raycast hit position in {relative}")
+    path.write_text(source.replace("hit.getEntityPos()", "hit.getPos()"), encoding="utf-8")
+    changed -= 1
+
 compat = java_root / "dev" / "azoolotl" / "godforged" / "util" / "Compat.java"
 source = compat.read_text(encoding="utf-8")
 if "import net.minecraft.entity.Entity;" in source and "import net.minecraft.command.permission.Permission;" not in source:
