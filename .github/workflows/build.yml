@@ -2,15 +2,22 @@ name: Build GODFORGED
 
 on:
   push:
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: godforged-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Compile Fabric mod
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -20,18 +27,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
 
       - name: Set up Gradle 9.2.0
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.0"
 
-      - name: Extract mod source
+      - name: Extract uploaded mod source
         run: |
+          test -f .github/workflows/GODFORGED-build-ready.zip
           mkdir -p .build-source
-          tar -xzf godforged-source.tar.gz -C .build-source
+          unzip -q .github/workflows/GODFORGED-build-ready.zip -d .build-source
+          test -f .build-source/godforged/build.gradle
 
-      - name: Build the remapped Fabric mod
+      - name: Build remapped Fabric mod
         run: gradle -p .build-source/godforged clean build --no-daemon
 
       - name: Select distributable JAR
@@ -51,7 +61,7 @@ jobs:
       - name: Upload distributable JAR
         uses: actions/upload-artifact@v4
         with:
-          name: godforged-jar
+          name: GODFORGED-Minecraft-1.21.11-Fabric
           path: dist/*.jar
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
