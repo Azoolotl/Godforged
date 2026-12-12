@@ -29,6 +29,9 @@ jobs:
           unzip -q .github/workflows/GODFORGED-build-ready.zip -d .build-source
           test -f .build-source/godforged/build.gradle
 
+      - name: Apply Minecraft 1.21.11 API compatibility fixes
+        run: python3 .github/scripts/patch-source.py .build-source/godforged
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -58,10 +61,28 @@ jobs:
           cp "$jar_path" dist/
           ls -lh dist/
 
-      - name: Upload distributable JAR
+      - name: Package patched source archive
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+
+          source = Path(".build-source/godforged")
+          output = Path("dist/GODFORGED-1.1.0-Minecraft-1.21.11-fixed-source.zip")
+          with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=9) as archive:
+              for path in sorted(source.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  relative = path.relative_to(source)
+                  if any(part in {"build", ".gradle", "__pycache__"} for part in relative.parts):
+                      continue
+                  archive.write(path, Path("godforged") / relative)
+          print(f"Created {output}")
+
+      - name: Upload distributable JAR and patched source
         uses: actions/upload-artifact@v4
         with:
           name: GODFORGED-Minecraft-1.21.11-Fabric
-          path: dist/*.jar
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
